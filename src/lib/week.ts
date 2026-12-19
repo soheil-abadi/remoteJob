@@ -1,6 +1,8 @@
 import { toJalaali } from "jalaali-js";
+import { getIranHoliday } from "./iran-holidays";
 import {
   PEOPLE,
+  WEEKEND_DAYS,
   WORK_DAYS,
   type Assignments,
   type DaysPerPerson,
@@ -8,6 +10,11 @@ import {
   type WorkDay,
   emptyAssignments,
 } from "./people";
+
+const WEEK_DAYS = [...WORK_DAYS, ...WEEKEND_DAYS] as const;
+type WeekDay = (typeof WEEK_DAYS)[number];
+export type WeekDates = Record<WeekDay, Date>;
+export type WeekHolidays = Record<WeekDay, ReturnType<typeof getIranHoliday>>;
 
 const PERSIAN_MONTHS = [
   "فروردین",
@@ -42,6 +49,15 @@ export function toDateKey(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+const tehranDateFormatter = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Tehran",
+  dateStyle: "short",
+});
+
+export function getTehranTodayKey(): string {
+  return tehranDateFormatter.format(new Date());
+}
+
 export function parseDateKey(key: string): Date {
   const [y, m, d] = key.split("-").map(Number);
   return atNoon(new Date(y, m - 1, d));
@@ -60,15 +76,28 @@ export function addWeeks(weekStart: Date, delta: number): Date {
   return getWeekStart(d);
 }
 
-export function getWorkDates(weekStart: Date): Record<WorkDay, Date> {
+export function getWeekDates(weekStart: Date): WeekDates {
   const start = getWeekStart(weekStart);
-  const result = {} as Record<WorkDay, Date>;
-  WORK_DAYS.forEach((day, i) => {
+  const result = {} as WeekDates;
+  WEEK_DAYS.forEach((day, i) => {
     const d = atNoon(start);
     d.setDate(d.getDate() + i);
     result[day] = d;
   });
   return result;
+}
+
+export function getWeekHolidays(dates: WeekDates): WeekHolidays {
+  const holidays = {} as WeekHolidays;
+  for (const day of WEEK_DAYS) {
+    holidays[day] = getIranHoliday(toDateKey(dates[day]));
+  }
+  return holidays;
+}
+
+export function getAvailableWorkDays(holidays: WeekHolidays): WorkDay[] | null {
+  if (WORK_DAYS.some((day) => holidays[day] === undefined)) return null;
+  return WORK_DAYS.filter((day) => holidays[day] === null);
 }
 
 function formatJalaliDay(date: Date): {
@@ -130,21 +159,18 @@ function personAlreadyOnDay(assignments: Assignments, person: string, day: WorkD
  * Rounds fill lighter days first so load stays balanced.
  */
 export function generateRandomAssignments(
-  daysPerPerson: DaysPerPerson = 1,
-): Assignments {
+  daysPerPerson: DaysPerPerson,
+  workDays: readonly WorkDay[],
+): Assignments | null {
+  if (workDays.length < daysPerPerson) return null;
   const result = emptyAssignments();
 
   for (let round = 0; round < daysPerPerson; round++) {
     for (const person of shuffle(PEOPLE)) {
-      const candidates = WORK_DAYS.filter(
+      const candidates = workDays.filter(
         (day) => !personAlreadyOnDay(result, person, day),
       );
-      candidates.sort((a, b) => {
-        const diff = result[a].length - result[b].length;
-        if (diff !== 0) return diff;
-        return Math.random() - 0.5;
-      });
-      const min = result[candidates[0]].length;
+      const min = Math.min(...candidates.map((day) => result[day].length));
       const lightest = candidates.filter((day) => result[day].length === min);
       const day = lightest[Math.floor(Math.random() * lightest.length)];
       result[day].push(person);

@@ -49,7 +49,7 @@ const memoryNotices = new Map<number, DayChangeNoticeRow>();
 let memorySwapId = 1;
 let memoryNoticeId = 1;
 
-function useMemory(): boolean {
+function isInMemoryMode(): boolean {
   return !process.env.DATABASE_URL;
 }
 
@@ -78,7 +78,7 @@ function toSwapRow(row: SwapRequest): SwapRequestRow {
 export async function getSchedule(
   weekStart: string,
 ): Promise<ScheduleRow | null> {
-  if (useMemory()) {
+  if (isInMemoryMode()) {
     return memory.get(weekStart) ?? null;
   }
 
@@ -101,6 +101,26 @@ export async function getSchedule(
   };
 }
 
+export async function createSchedule(
+  weekStart: string,
+  assignments: Assignments,
+  daysPerPerson: DaysPerPerson,
+): Promise<ScheduleRow | null> {
+  const row = { weekStart, assignments, daysPerPerson, updatedAt: new Date() };
+  if (isInMemoryMode()) {
+    if (memory.has(weekStart)) return null;
+    memory.set(weekStart, row);
+    return row;
+  }
+
+  const [inserted] = await getDb()
+    .insert(schedules)
+    .values(row)
+    .onConflictDoNothing({ target: schedules.weekStart })
+    .returning({ weekStart: schedules.weekStart });
+  return inserted ? row : null;
+}
+
 export async function upsertSchedule(
   weekStart: string,
   assignments: Assignments,
@@ -114,7 +134,7 @@ export async function upsertSchedule(
     updatedAt,
   };
 
-  if (useMemory()) {
+  if (isInMemoryMode()) {
     memory.set(weekStart, row);
     return row;
   }
@@ -140,7 +160,7 @@ export async function createSwapRequest(input: {
 }): Promise<SwapRequestRow> {
   const now = new Date();
 
-  if (useMemory()) {
+  if (isInMemoryMode()) {
     const row: SwapRequestRow = {
       id: memorySwapId++,
       weekStart: input.weekStart,
@@ -177,7 +197,7 @@ export async function createSwapRequest(input: {
 export async function getSwapRequest(
   id: number,
 ): Promise<SwapRequestRow | null> {
-  if (useMemory()) {
+  if (isInMemoryMode()) {
     return memorySwaps.get(id) ?? null;
   }
 
@@ -196,7 +216,7 @@ export async function listPendingSwapsForPerson(input: {
   weekStart: string;
   person: string;
 }): Promise<{ incoming: SwapRequestRow[]; outgoing: SwapRequestRow[] }> {
-  if (useMemory()) {
+  if (isInMemoryMode()) {
     const pending = [...memorySwaps.values()]
       .filter(
         (row) =>
@@ -241,7 +261,7 @@ export async function updateSwapStatus(
 ): Promise<SwapRequestRow | null> {
   const updatedAt = new Date();
 
-  if (useMemory()) {
+  if (isInMemoryMode()) {
     const existing = memorySwaps.get(id);
     if (!existing) return null;
     const next = { ...existing, status, updatedAt };
@@ -262,7 +282,7 @@ export async function updateSwapStatus(
 
 /** Custom PIN overrides keyed by person name. */
 export async function getPersonPinOverrides(): Promise<Record<string, string>> {
-  if (useMemory()) {
+  if (isInMemoryMode()) {
     return Object.fromEntries(memoryPins.entries());
   }
 
@@ -281,7 +301,7 @@ export async function upsertPersonPin(
 ): Promise<void> {
   const updatedAt = new Date();
 
-  if (useMemory()) {
+  if (isInMemoryMode()) {
     memoryPins.set(person, pin);
     return;
   }
@@ -320,7 +340,7 @@ export async function createDayChangeNotices(
 ): Promise<DayChangeNoticeRow[]> {
   if (notices.length === 0) return [];
 
-  if (useMemory()) {
+  if (isInMemoryMode()) {
     const createdAt = new Date();
     return notices.map((notice) => {
       const row: DayChangeNoticeRow = {
@@ -359,7 +379,7 @@ export async function listDayChangeNoticesForPerson(input: {
   weekStart: string;
   person: string;
 }): Promise<DayChangeNoticeRow[]> {
-  if (useMemory()) {
+  if (isInMemoryMode()) {
     return [...memoryNotices.values()]
       .filter(
         (row) =>
@@ -390,7 +410,7 @@ export async function markDayChangeNoticesRead(input: {
 }): Promise<number> {
   const readAt = new Date();
 
-  if (useMemory()) {
+  if (isInMemoryMode()) {
     let count = 0;
     for (const row of memoryNotices.values()) {
       if (row.person !== input.person || row.readAt) continue;

@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent, type MouseEventHandler } from "react";
 import { PEOPLE, WORK_DAYS, type Assignments, type Person, type WorkDay } from "@/lib/people";
-import { formatJalaliShort, getWorkDates, toPersianDigits, validateSwapProposal } from "@/lib/week";
+import { formatJalaliShort, getWeekDates, toPersianDigits, validateSwapProposal } from "@/lib/week";
 import { PersonAvatar, SchedulerIcon } from "./SchedulerCalendar";
 import { gsap, useSchedulerMotion } from "./scheduler-motion";
 import {
@@ -73,7 +73,7 @@ function SwapComposer({
   const [day, setDay] = useState<WorkDay | "">("");
   const [colleague, setColleague] = useState<Person | "">("");
   const [targetDay, setTargetDay] = useState<WorkDay | "">("");
-  const workDates = getWorkDates(weekStart);
+  const workDates = getWeekDates(weekStart);
   const preview = useRef<HTMLDListElement>(null);
 
   const fromDay = myDays.length === 1 ? myDays[0] : myDays.find((value) => value === day) ?? "";

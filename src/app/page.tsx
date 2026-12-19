@@ -2,12 +2,12 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import WeekScheduler from "@/components/WeekScheduler";
 import { CalendarSkeleton, SchedulerBrand } from "@/components/SchedulerCalendar";
-import { getWeekStart, toDateKey } from "@/lib/week";
+import { getTehranTodayKey, getWeekStart, parseDateKey, toDateKey } from "@/lib/week";
 
 async function SchedulerLoader() {
   await connection();
-  const today = new Date();
-  return <WeekScheduler initialWeekStart={toDateKey(getWeekStart(today))} initialToday={toDateKey(today)} />;
+  const today = getTehranTodayKey();
+  return <WeekScheduler initialWeekStart={toDateKey(getWeekStart(parseDateKey(today)))} initialToday={today} />;
 }
 
 function SchedulerFallback() {

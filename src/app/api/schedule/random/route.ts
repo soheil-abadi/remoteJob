@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { personFromPin } from "@/lib/auth";
 import { isScheduleAdmin } from "@/lib/schedule-admin";
-import { getSchedule, upsertSchedule } from "@/lib/db/store";
+import { createSchedule } from "@/lib/db/store";
 import type { DaysPerPerson } from "@/lib/people";
 import { isDaysPerPerson } from "@/lib/people";
 import {
   generateRandomAssignments,
+  getAvailableWorkDays,
+  getWeekDates,
+  getWeekHolidays,
   isValidWeekStart,
+  parseDateKey,
 } from "@/lib/week";
 
 export async function POST(request: NextRequest) {
@@ -43,8 +47,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const existing = await getSchedule(weekStart);
-    if (existing) {
+    const workDays = getAvailableWorkDays(getWeekHolidays(getWeekDates(parseDateKey(weekStart))));
+    if (workDays === null) {
+      return NextResponse.json(
+        { error: "تعطیلات رسمی این هفته هنوز در تقویم برنامه ثبت نشده است." },
+        { status: 422 },
+      );
+    }
+
+    const assignments = generateRandomAssignments(daysPerPerson, workDays);
+    if (!assignments) {
+      return NextResponse.json(
+        { error: "این هفته برای تعداد روزهای انتخاب‌شده، روز کاری کافی ندارد." },
+        { status: 422 },
+      );
+    }
+
+    const row = await createSchedule(weekStart, assignments, daysPerPerson);
+    if (!row) {
       return NextResponse.json(
         {
           error:
@@ -54,8 +74,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const assignments = generateRandomAssignments(daysPerPerson);
-    const row = await upsertSchedule(weekStart, assignments, daysPerPerson);
     return NextResponse.json(row);
   } catch (error) {
     const message = error instanceof Error ? error.message : "خطای سرور";

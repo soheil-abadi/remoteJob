@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { PEOPLE, WORK_DAYS, type Assignments, type Person } from "@/lib/people";
-import { formatJalaliShort, getWorkDates, toDateKey } from "@/lib/week";
+import { PEOPLE, WEEKEND_DAYS, WORK_DAYS, type Assignments, type Person } from "@/lib/people";
+import { formatJalaliShort, toDateKey, type WeekDates, type WeekHolidays } from "@/lib/week";
 
 type IconName = "calendar" | "request" | "down" | "plus" | "user" | "swap" | "right" | "left" | "close" | "eye" | "eye-off";
 
@@ -69,31 +69,38 @@ export function CalendarSkeleton() {
 }
 
 export function CalendarDays({
-  weekStart, today, assignments, previousAssignments, person,
+  dates, holidays, today, assignments, previousAssignments, person,
 }: {
-  weekStart: Date;
+  dates: WeekDates;
+  holidays: WeekHolidays;
   today: string;
   assignments: Assignments | null;
   previousAssignments?: Assignments | null;
   person?: Person;
 }) {
-  const workDates = getWorkDates(weekStart);
-
   return (
     <ol className="calendar-grid" data-published={Boolean(assignments)} aria-label="روزهای کاری">
       {WORK_DAYS.map((day) => {
         const names = assignments?.[day] ?? [];
-        const date = workDates[day];
-        const isToday = toDateKey(date) === today;
+        const date = dates[day];
+        const dateKey = toDateKey(date);
+        const isToday = dateKey === today;
+        const holiday = holidays[day];
         return (
-          <li className="calendar-day" key={day} data-today={isToday}>
+          <li className="calendar-day" key={day} data-today={isToday} data-holiday={Boolean(holiday)}>
             <div className="day-heading">
               <h3>{day}</h3>
-              <time dateTime={toDateKey(date)}>{formatJalaliShort(date)}</time>
+              <time dateTime={dateKey}>{formatJalaliShort(date)}</time>
               {isToday && <span className="day-tag today-tag" aria-current="date">امروز</span>}
             </div>
-            {assignments && (
-              names.length ? (
+            <div>
+              {holiday && (
+                <p className="calendar-holiday">
+                  <span className="day-tag holiday-tag">تعطیل رسمی</span>
+                  <span>{holiday}</span>
+                </p>
+              )}
+              {names.length > 0 ? (
                 <ul className="calendar-people">
                   {names.map((name) => (
                     <li className="calendar-person" key={name} data-me={name === person}
@@ -103,11 +110,28 @@ export function CalendarDays({
                     </li>
                   ))}
                 </ul>
-              ) : <p className="calendar-no-person">کسی دورکار نیست</p>
-            )}
+              ) : assignments && !holiday && <p className="calendar-no-person">کسی دورکار نیست</p>}
+            </div>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+export function WeekendHolidays({ dates, holidays }: { dates: WeekDates; holidays: WeekHolidays }) {
+  const days = WEEKEND_DAYS.filter((day) => holidays[day]);
+  if (days.length === 0) return null;
+
+  return (
+    <ul className="weekend-holidays" aria-label="تعطیلات رسمی آخر هفته">
+      {days.map((day) => (
+        <li key={day}>
+          <span className="day-tag holiday-tag">تعطیل رسمی</span>
+          <time dateTime={toDateKey(dates[day])}>{day} {formatJalaliShort(dates[day])}</time>
+          <span>{holidays[day]}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

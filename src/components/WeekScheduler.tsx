@@ -4,12 +4,12 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { isScheduleAdmin } from "@/lib/schedule-admin";
 import { DAYS_PER_PERSON_OPTIONS, isDaysPerPerson, type Assignments, type DaysPerPerson } from "@/lib/people";
 import {
-  addWeeks, formatJalaliShort, formatWeekTitle, getWeekStart, getWorkDates,
-  parseDateKey, personMapFromAssignments, toDateKey, toPersianDigits,
+  addWeeks, formatJalaliShort, formatWeekTitle, getAvailableWorkDays, getTehranTodayKey, getWeekDates,
+  getWeekHolidays, getWeekStart, parseDateKey, personMapFromAssignments, toDateKey, toPersianDigits,
 } from "@/lib/week";
 import { SchedulerAccount } from "./SchedulerAccount";
 import { SchedulerAdminReassign } from "./SchedulerAdminReassign";
-import { CalendarDays, CalendarSkeleton, PersonAvatar, SchedulerBrand, SchedulerIcon } from "./SchedulerCalendar";
+import { CalendarDays, CalendarSkeleton, PersonAvatar, SchedulerBrand, SchedulerIcon, WeekendHolidays } from "./SchedulerCalendar";
 import { SchedulerNotices } from "./SchedulerNotices";
 import { SchedulerSwaps, SwapHeader } from "./SchedulerSwaps";
 import { gsap, useSchedulerMotion } from "./scheduler-motion";
@@ -53,7 +53,11 @@ function WeekContent({
   const isAdmin = Boolean(session && isScheduleAdmin(session.person));
   const myDays = session && assignments ? personMapFromAssignments(assignments)[session.person] ?? [] : [];
   const weekStart = parseDateKey(weekKey);
-  const workDates = getWorkDates(weekStart);
+  const dates = getWeekDates(weekStart);
+  const holidays = getWeekHolidays(dates);
+  const availableDays = getAvailableWorkDays(holidays);
+  const availableDayCount = availableDays?.length ?? 0;
+  const selectedDays = availableDayCount === 1 ? 1 : preference;
 
   const ready = Boolean(info);
   const published = Boolean(assignments);
@@ -89,13 +93,13 @@ function WeekContent({
   }
 
   async function generate() {
-    if (!session || !isAdmin || !info || assignments || creating) return;
+    if (!session || !isAdmin || !info || assignments || creating || availableDayCount < selectedDays) return;
     const fallback = "ساخت برنامه انجام نشد. دوباره تلاش کنید.";
     setCreating(true);
     setCreationFeedback(null);
     try {
       const data = await runAction(() => postJson<Schedule>(
-        "/api/schedule/random", { weekStart: weekKey, daysPerPerson: preference, pin: session.pin }, fallback,
+        "/api/schedule/random", { weekStart: weekKey, daysPerPerson: selectedDays, pin: session.pin }, fallback,
       ));
       schedule.replace(data);
       setCreationFeedback({ kind: "success", message: "برنامهٔ این هفته ساخته و ذخیره شد." });
@@ -115,7 +119,7 @@ function WeekContent({
           <h2 id="personal-title">روزهای دورکاری شما</h2>
           {myDays.length > 0 ? (
             <ul>{myDays.map((day) => (
-              <li key={day}><strong>{day}</strong><span>{formatJalaliShort(workDates[day])}</span></li>
+              <li key={day}><strong>{day}</strong><span>{formatJalaliShort(dates[day])}</span></li>
             ))}</ul>
           ) : <p className="muted">برای شما روزی در این هفته ثبت نشده است.</p>}
         </aside>
@@ -139,16 +143,19 @@ function WeekContent({
         )}
         {info && (
           <>
-            <CalendarDays weekStart={weekStart} today={today} assignments={assignments}
+            <CalendarDays dates={dates} holidays={holidays} today={today} assignments={assignments}
               previousAssignments={previousAssignments}
               person={session && !restoring ? session.person : undefined} />
             {!assignments && (
               <div className="calendar-state unpublished">
                 <div>
                   <h3>برنامهٔ این هفته هنوز منتشر نشده است</h3>
-                  {isAdmin && <p className="muted">تعداد روزهای دورکاری هر نفر را انتخاب کنید.</p>}
+                  {availableDays === null && <p className="muted">تعطیلات رسمی این هفته هنوز در تقویم برنامه ثبت نشده است.</p>}
+                  {availableDays && availableDayCount === 0 && <p className="muted">این هفته هیچ روز کاری ندارد.</p>}
+                  {isAdmin && availableDayCount === 1 && <p className="muted">این هفته فقط یک روز کاری دارد.</p>}
+                  {isAdmin && availableDayCount > 1 && <p className="muted">تعداد روزهای دورکاری هر نفر را انتخاب کنید.</p>}
                 </div>
-                {isAdmin && (
+                {isAdmin && availableDayCount > 0 && (
                   <form className="create-schedule" onSubmit={(event) => {
                     event.preventDefault();
                     void generate();
@@ -157,7 +164,8 @@ function WeekContent({
                       <legend className="sr-only">تعداد روزهای دورکاری هر نفر</legend>
                       {DAYS_PER_PERSON_OPTIONS.map((days) => (
                         <label className="day-option" key={days}>
-                          <input type="radio" name="days-per-person" value={days} checked={preference === days}
+                          <input type="radio" name="days-per-person" value={days} checked={selectedDays === days}
+                            disabled={days > availableDayCount}
                             onChange={() => onPreferenceChange(days)} />
                           <span>{toPersianDigits(days)} روز</span>
                         </label>
@@ -180,6 +188,7 @@ function WeekContent({
           <span>پنج‌شنبه و جمعه تعطیل است.</span>
           {info?.daysPerPerson && <span>{toPersianDigits(info.daysPerPerson)} روز دورکاری برای هر نفر</span>}
         </p>
+        <WeekendHolidays dates={dates} holidays={holidays} />
       </section>
 
       {session && assignments && info?.daysPerPerson && isAdmin && (
@@ -187,7 +196,7 @@ function WeekContent({
           <SchedulerAdminReassign
             session={session}
             weekKey={weekKey}
-            workDates={workDates}
+            workDates={dates}
             assignments={assignments}
             daysPerPerson={info.daysPerPerson}
             busy={creating}
@@ -202,7 +211,7 @@ function WeekContent({
           key={`notices-${session.person}-${weekKey}`}
           session={session}
           weekKey={weekKey}
-          workDates={workDates}
+          workDates={dates}
           runAction={runAction}
         />
       )}
@@ -271,7 +280,7 @@ export default function WeekScheduler({ initialWeekStart, initialToday }: {
     const controller = new AbortController();
     void Promise.resolve().then(async () => {
       if (controller.signal.aborted) return;
-      setToday(toDateKey(new Date()));
+      setToday(getTehranTodayKey());
       const savedDays = Number(readPreference(DAYS_KEY));
       if (isDaysPerPerson(savedDays)) setPreference(savedDays);
       const pin = readPreference(PIN_KEY);
@@ -329,11 +338,11 @@ export default function WeekScheduler({ initialWeekStart, initialToday }: {
 
   function navigateWeek(offset: -1 | 0 | 1) {
     if (actionInFlight.current) return;
-    const now = new Date();
-    setToday(toDateKey(now));
+    const todayKey = getTehranTodayKey();
+    setToday(todayKey);
     setWeek((current) => {
       const key = offset === 0
-        ? toDateKey(getWeekStart(now))
+        ? toDateKey(getWeekStart(parseDateKey(todayKey)))
         : toDateKey(addWeeks(parseDateKey(current.key), offset));
       if (key === current.key) return current;
       return { key, direction: key > current.key ? 1 : -1 };

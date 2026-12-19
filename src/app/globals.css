@@ -399,6 +399,26 @@ body {
   color: #4e310d;
 }
 
+.holiday-tag {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.calendar-day[data-holiday="true"] h3 {
+  color: var(--danger);
+}
+
+.calendar-holiday {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 10px 12px;
+  color: var(--danger);
+  font-size: .875rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
 .pending-tag {
   background: var(--pending-soft);
   color: var(--pending);
@@ -499,6 +519,26 @@ body {
   font-size: .75rem;
 }
 
+.weekend-holidays {
+  display: grid;
+  gap: 4px;
+  padding-block-start: 6px;
+  color: var(--danger);
+  font-size: .8125rem;
+  line-height: 1.65;
+}
+
+.weekend-holidays li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.weekend-holidays time {
+  font-weight: 750;
+}
+
 .calendar-state {
   padding: 14px;
 }
@@ -572,6 +612,7 @@ body {
 
 .day-option:has(:disabled) {
   cursor: not-allowed;
+  opacity: .55;
 }
 
 .admin-reassign-section,
