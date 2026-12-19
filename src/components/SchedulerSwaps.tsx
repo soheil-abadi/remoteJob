@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type MouseEventHandler } from "react";
-import { PEOPLE, WORK_DAYS, type Assignments, type Person, type WorkDay } from "@/lib/people";
+import { PEOPLE, type Assignments, type Person, type WorkDay } from "@/lib/people";
 import { formatJalaliShort, getWeekDates, toPersianDigits, validateSwapProposal } from "@/lib/week";
 import { PersonAvatar, SchedulerIcon } from "./SchedulerCalendar";
 import { gsap, useSchedulerMotion } from "./scheduler-motion";
@@ -59,12 +59,13 @@ function FeedbackLine({ feedback }: { feedback: Feedback | null }) {
 }
 
 function SwapComposer({
-  assignments, session, weekStart, myDays, busy, onSend, feedback, clearFeedback,
+  assignments, session, weekStart, myDays, availableDays, busy, onSend, feedback, clearFeedback,
 }: {
   assignments: Assignments;
   session: Session;
   weekStart: Date;
   myDays: WorkDay[];
+  availableDays: readonly WorkDay[];
   busy: boolean;
   onSend: (proposal: { fromDay: WorkDay; toPerson: Person; toDay: WorkDay }) => Promise<boolean>;
   feedback: Feedback | null;
@@ -78,7 +79,7 @@ function SwapComposer({
 
   const fromDay = myDays.length === 1 ? myDays[0] : myDays.find((value) => value === day) ?? "";
   const options = fromDay ? PEOPLE.flatMap((name) => {
-    const days = WORK_DAYS.filter((toDay) =>
+    const days = availableDays.filter((toDay) =>
       validateSwapProposal(assignments, session.person, name, fromDay, toDay).ok);
     return days.length ? [{ name, days }] : [];
   }) : [];
@@ -154,13 +155,13 @@ function SwapComposer({
             ارسال درخواست
           </button>
         </div>
-      </> : <p className="muted">برای شما روز دورکاری در این هفته ثبت نشده است.</p>}
+      </> : <p className="muted">در این هفته روز دورکاری قابل جابه‌جایی ندارید.</p>}
     </form>
   );
 }
 
 export function SchedulerSwaps({
-  session, assignments, myDays, weekKey, weekStart, runAction, onScheduleChange, onScheduleConflict,
+  session, assignments, myDays, weekKey, weekStart, availableDays, runAction, onScheduleChange, onScheduleConflict,
   expanded, onExpand, onToggle,
 }: {
   session: Session;
@@ -168,6 +169,7 @@ export function SchedulerSwaps({
   myDays: WorkDay[];
   weekKey: string;
   weekStart: Date;
+  availableDays: readonly WorkDay[] | null;
   runAction: RunWeekAction;
   onScheduleChange: (schedule: Schedule) => void;
   onScheduleConflict: () => void;
@@ -275,7 +277,8 @@ export function SchedulerSwaps({
                       <p>روز شما پس از جابه‌جایی <strong>{item.fromDay}</strong> می‌شود و روز {item.fromPerson} به <strong>{item.toDay}</strong> تغییر می‌کند.</p>
                       {inlineRequestError && requestFeedback?.id === item.id && <FeedbackLine feedback={requestFeedback} />}
                       <div className="form-actions">
-                        <button className="button button-primary" type="button" disabled={busy || !assignments}
+                        <button className="button button-primary" type="button"
+                          disabled={busy || !assignments || !availableDays?.includes(item.fromDay) || !availableDays.includes(item.toDay)}
                           onClick={() => void respond(item.id, "approve")}>تأیید جابه‌جایی</button>
                         <button className="button" type="button" disabled={busy}
                           onClick={() => void respond(item.id, "reject")}>رد درخواست</button>
@@ -310,7 +313,8 @@ export function SchedulerSwaps({
 
           {assignments ? (
             <SwapComposer assignments={assignments} session={session} weekStart={weekStart}
-              myDays={myDays} onSend={send} busy={busy} feedback={composerFeedback}
+              myDays={myDays.filter((day) => availableDays?.includes(day))}
+              availableDays={availableDays ?? []} onSend={send} busy={busy} feedback={composerFeedback}
               clearFeedback={() => setComposerFeedback(null)} />
           ) : (
             <div className="swap-card swap-composer">

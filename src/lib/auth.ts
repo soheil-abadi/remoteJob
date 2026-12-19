@@ -8,6 +8,14 @@ const MAX_PIN_LENGTH = 12;
 
 type PinMap = Record<string, string>;
 
+const DEFAULT_DEV_PINS: Record<Person, string> = {
+  سهیل: "1000",
+  پریسا: "1001",
+  "فاطمه جودکی": "1002",
+  کاویان: "1003",
+  "محمد رضا زارع": "1005",
+};
+
 function normalizeName(value: string): string {
   return value.normalize("NFC").trim();
 }
@@ -66,20 +74,11 @@ function parsePersonPins(): PinMap {
   }
 }
 
-/** Dev convenience: when PERSON_PINS is unset, map each person to a fixed PIN. */
-function defaultDevPins(): PinMap {
-  const map: PinMap = {};
-  PEOPLE.forEach((person, index) => {
-    map[person] = String(1000 + index);
-  });
-  return map;
-}
-
 function basePinMap(): PinMap {
   const configured = parsePersonPins();
   if (Object.keys(configured).length > 0) return configured;
   // Empty/whitespace PERSON_PINS still counts as unset for local defaults.
-  if (!process.env.PERSON_PINS?.trim()) return defaultDevPins();
+  if (!process.env.PERSON_PINS?.trim()) return DEFAULT_DEV_PINS;
   return {};
 }
 
@@ -92,10 +91,6 @@ async function effectivePinMap(): Promise<PinMap> {
     }
   }
   return map;
-}
-
-export function isPerson(value: unknown): value is Person {
-  return typeof value === "string" && PEOPLE.includes(value as Person);
 }
 
 export function isValidPinFormat(pin: unknown): pin is string {

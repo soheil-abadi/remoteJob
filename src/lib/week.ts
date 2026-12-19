@@ -9,6 +9,7 @@ import {
   type Person,
   type WorkDay,
   emptyAssignments,
+  isPerson,
 } from "./people";
 
 const WEEK_DAYS = [...WORK_DAYS, ...WEEKEND_DAYS] as const;
@@ -98,6 +99,15 @@ export function getWeekHolidays(dates: WeekDates): WeekHolidays {
 export function getAvailableWorkDays(holidays: WeekHolidays): WorkDay[] | null {
   if (WORK_DAYS.some((day) => holidays[day] === undefined)) return null;
   return WORK_DAYS.filter((day) => holidays[day] === null);
+}
+
+export function getAssignmentDayError(weekStart: string, days: readonly WorkDay[]): string | null {
+  const availableDays = getAvailableWorkDays(getWeekHolidays(getWeekDates(parseDateKey(weekStart))));
+  if (availableDays === null) return "تعطیلات رسمی این هفته هنوز در تقویم برنامه ثبت نشده است.";
+  if (days.some((day) => !availableDays.includes(day))) {
+    return "در تعطیلات رسمی نمی‌توان روز دورکاری تعیین کرد.";
+  }
+  return null;
 }
 
 function formatJalaliDay(date: Date): {
@@ -213,7 +223,7 @@ export function validateAssignments(
     }
     const onDay = new Set<string>();
     for (const name of names) {
-      if (!PEOPLE.includes(name as (typeof PEOPLE)[number])) {
+      if (!isPerson(name)) {
         return { ok: false, error: `نام ناشناخته: ${name}` };
       }
       if (onDay.has(name)) {
@@ -262,7 +272,7 @@ export function personMapFromAssignments(
   }
   for (const day of WORK_DAYS) {
     for (const person of assignments[day] ?? []) {
-      if (!map[person].includes(day)) {
+      if (isPerson(person) && !map[person].includes(day)) {
         map[person].push(day);
       }
     }
@@ -315,22 +325,21 @@ export function reassignPersonDays(
     };
   }
 
-  const personMap = personMapFromAssignments(assignments);
-  const previous = personMap[person] ?? [];
+  const previousMap = personMapFromAssignments(assignments);
+  const previous = previousMap[person];
   if (sameDaySet(previous, uniqueDays)) {
     return { ok: false, error: "روزهای انتخاب‌شده با برنامهٔ فعلی یکسان است." };
   }
 
-  personMap[person] = uniqueDays;
-  const next = assignmentsFromPersonMap(personMap);
+  const next = assignmentsFromPersonMap({ ...previousMap, [person]: uniqueDays });
   const validated = validateAssignments(next, daysPerPerson);
   if (!validated.ok) return validated;
 
   const nextMap = personMapFromAssignments(next);
   const changes: DayChange[] = [];
   for (const name of PEOPLE) {
-    const oldDays = personMapFromAssignments(assignments)[name] ?? [];
-    const newDays = nextMap[name] ?? [];
+    const oldDays = previousMap[name];
+    const newDays = nextMap[name];
     if (!sameDaySet(oldDays, newDays)) {
       changes.push({ person: name, oldDays, newDays });
     }
@@ -379,10 +388,10 @@ export function validateSwapProposal(
   if (fromPerson === toPerson) {
     return { ok: false, error: "نمی‌توانید با خودتان جابه‌جا کنید." };
   }
-  if (!PEOPLE.includes(fromPerson as (typeof PEOPLE)[number])) {
+  if (!isPerson(fromPerson)) {
     return { ok: false, error: `نام ناشناخته: ${fromPerson}` };
   }
-  if (!PEOPLE.includes(toPerson as (typeof PEOPLE)[number])) {
+  if (!isPerson(toPerson)) {
     return { ok: false, error: `نام ناشناخته: ${toPerson}` };
   }
   if (!WORK_DAYS.includes(fromDay) || !WORK_DAYS.includes(toDay)) {

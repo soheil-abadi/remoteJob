@@ -8,6 +8,7 @@ import {
 } from "@/lib/db/store";
 import {
   applySwap,
+  getAssignmentDayError,
   validateAssignments,
   validateSwapProposal,
 } from "@/lib/week";
@@ -75,6 +76,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
     if (action === "reject") {
       const updated = await updateSwapStatus(id, "rejected");
       return NextResponse.json({ swap: updated });
+    }
+
+    const dayError = getAssignmentDayError(swap.weekStart, [swap.fromDay, swap.toDay]);
+    if (dayError) {
+      return NextResponse.json({ error: dayError }, { status: 409 });
     }
 
     const schedule = await getSchedule(swap.weekStart);

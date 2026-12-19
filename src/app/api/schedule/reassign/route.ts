@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isPerson, personFromPin } from "@/lib/auth";
+import { personFromPin } from "@/lib/auth";
 import {
   createDayChangeNotices,
   getSchedule,
   upsertSchedule,
 } from "@/lib/db/store";
-import { WORK_DAYS, type WorkDay } from "@/lib/people";
+import { isPerson, WORK_DAYS, type WorkDay } from "@/lib/people";
 import { isScheduleAdmin } from "@/lib/schedule-admin";
-import { isValidWeekStart, reassignPersonDays } from "@/lib/week";
+import { getAssignmentDayError, isValidWeekStart, reassignPersonDays } from "@/lib/week";
 
 function isWorkDayList(value: unknown): value is WorkDay[] {
   return (
@@ -48,6 +48,11 @@ export async function POST(request: NextRequest) {
     }
     if (!isWorkDayList(days)) {
       return NextResponse.json({ error: "لیست روزها نامعتبر است." }, { status: 400 });
+    }
+
+    const dayError = getAssignmentDayError(weekStart, days);
+    if (dayError) {
+      return NextResponse.json({ error: dayError }, { status: 422 });
     }
 
     const existing = await getSchedule(weekStart);

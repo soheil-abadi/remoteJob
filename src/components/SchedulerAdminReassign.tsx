@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   PEOPLE,
   WORK_DAYS,
@@ -27,6 +27,7 @@ export function SchedulerAdminReassign({
   session,
   weekKey,
   workDates,
+  availableDays,
   assignments,
   daysPerPerson,
   busy,
@@ -36,6 +37,7 @@ export function SchedulerAdminReassign({
   session: Session;
   weekKey: string;
   workDates: Record<WorkDay, Date>;
+  availableDays: readonly WorkDay[] | null;
   assignments: Assignments;
   daysPerPerson: DaysPerPerson;
   busy: boolean;
@@ -44,33 +46,33 @@ export function SchedulerAdminReassign({
 }) {
   const personDays = useMemo(() => personMapFromAssignments(assignments), [assignments]);
   const [person, setPerson] = useState<Person>(PEOPLE[0]);
-  const [selected, setSelected] = useState<WorkDay[]>(() => personDays[PEOPLE[0]] ?? []);
+  const [draft, setDraft] = useState<{ assignments: Assignments; days: WorkDay[] } | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-
-  useEffect(() => {
-    if (saving) return;
-    setSelected(personDays[person] ?? []);
-  }, [person, personDays, saving]);
+  const selected = draft?.assignments === assignments
+    ? draft.days
+    : personDays[person].filter((day) => availableDays?.includes(day));
+  const ready = selected.length === daysPerPerson && selected.every((day) => availableDays?.includes(day));
 
   function selectPerson(next: Person) {
     setPerson(next);
+    setDraft(null);
     setFeedback(null);
   }
 
   function toggleDay(day: WorkDay) {
     setFeedback(null);
-    setSelected((current) => {
-      if (current.includes(day)) return current.filter((value) => value !== day);
-      if (daysPerPerson === 1) return [day];
-      if (current.length >= daysPerPerson) return [...current.slice(1), day];
-      return [...current, day];
-    });
+    if (selected.includes(day)) {
+      setDraft({ assignments, days: selected.filter((value) => value !== day) });
+      return;
+    }
+    const days = [...selected, day].slice(-daysPerPerson);
+    setDraft({ assignments, days });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || busy) return;
+    if (saving || busy || !ready) return;
     const fallback = "تغییر روزها انجام نشد. دوباره تلاش کنید.";
     setSaving(true);
     setFeedback(null);
@@ -86,7 +88,7 @@ export function SchedulerAdminReassign({
         assignments: data.assignments,
         daysPerPerson: data.daysPerPerson,
       });
-      setSelected(personMapFromAssignments(data.assignments ?? assignments)[person] ?? selected);
+      setDraft(null);
       setFeedback({
         kind: "success",
         message: `روزهای ${person} به‌روز شد و اعلان برای افراد مرتبط ثبت شد.`,
@@ -98,7 +100,6 @@ export function SchedulerAdminReassign({
     }
   }
 
-  const ready = selected.length === daysPerPerson;
   const dayLabel = (day: WorkDay) => `${day}، ${formatJalaliShort(workDates[day])}`;
 
   return (
@@ -107,6 +108,7 @@ export function SchedulerAdminReassign({
       <p className="muted">
         دقیقاً {toPersianDigits(daysPerPerson)} روز برای هر نفر انتخاب کنید. بعد از ذخیره، اعلان داخل برنامه برای افراد تغییرکرده ثبت می‌شود.
       </p>
+      {availableDays === null && <p className="muted">تعطیلات رسمی این هفته هنوز در تقویم برنامه ثبت نشده است.</p>}
       <fieldset className="swap-fields" disabled={saving || busy}>
         <div className="form-field">
           <label htmlFor="admin-reassign-person">همکار</label>
@@ -128,6 +130,7 @@ export function SchedulerAdminReassign({
               <input
                 type="checkbox"
                 checked={selected.includes(day)}
+                disabled={!availableDays?.includes(day)}
                 onChange={() => toggleDay(day)}
               />
               <span>{dayLabel(day)}</span>

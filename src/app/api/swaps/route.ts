@@ -5,8 +5,9 @@ import {
   getSchedule,
   listPendingSwapsForPerson,
 } from "@/lib/db/store";
-import { PEOPLE, WORK_DAYS, type WorkDay } from "@/lib/people";
+import { isPerson, WORK_DAYS, type WorkDay } from "@/lib/people";
 import {
+  getAssignmentDayError,
   isValidWeekStart,
   validateSwapProposal,
 } from "@/lib/week";
@@ -59,10 +60,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (
-      typeof toPerson !== "string" ||
-      !PEOPLE.includes(toPerson as (typeof PEOPLE)[number])
-    ) {
+    if (!isPerson(toPerson)) {
       return NextResponse.json(
         { error: "طرف مقابل نامعتبر است." },
         { status: 400 },
@@ -76,6 +74,11 @@ export async function POST(request: NextRequest) {
       !WORK_DAYS.includes(toDay)
     ) {
       return NextResponse.json({ error: "روز نامعتبر است." }, { status: 400 });
+    }
+
+    const dayError = getAssignmentDayError(weekStart, [fromDay, toDay]);
+    if (dayError) {
+      return NextResponse.json({ error: dayError }, { status: 422 });
     }
 
     const schedule = await getSchedule(weekStart);

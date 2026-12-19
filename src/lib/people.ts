@@ -3,11 +3,14 @@ export const PEOPLE = [
   "پریسا",
   "فاطمه جودکی",
   "کاویان",
-  "فاطمه منصوری",
   "محمد رضا زارع",
 ] as const;
 
 export type Person = (typeof PEOPLE)[number];
+
+export function isPerson(value: unknown): value is Person {
+  return typeof value === "string" && PEOPLE.includes(value as Person);
+}
 
 export const WORK_DAYS = [
   "شنبه",

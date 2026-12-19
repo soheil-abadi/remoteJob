@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
-import type { Assignments, DaysPerPerson, WorkDay } from "../people";
+import { emptyAssignments, isPerson, PEOPLE, WORK_DAYS, type Assignments, type DaysPerPerson, type WorkDay } from "../people";
 import { inferDaysPerPerson } from "../week";
 import { getDb } from "./index";
 import {
@@ -61,6 +61,16 @@ function normalizeDaysPerPerson(
   return inferDaysPerPerson(assignments);
 }
 
+function activeSchedule(row: Omit<ScheduleRow, "daysPerPerson"> & {
+  daysPerPerson?: number | null;
+}): ScheduleRow {
+  const assignments = emptyAssignments();
+  for (const day of WORK_DAYS) {
+    assignments[day] = (row.assignments[day] ?? []).filter(isPerson);
+  }
+  return { ...row, assignments, daysPerPerson: normalizeDaysPerPerson(row.daysPerPerson, assignments) };
+}
+
 function toSwapRow(row: SwapRequest): SwapRequestRow {
   return {
     id: row.id,
@@ -79,7 +89,8 @@ export async function getSchedule(
   weekStart: string,
 ): Promise<ScheduleRow | null> {
   if (isInMemoryMode()) {
-    return memory.get(weekStart) ?? null;
+    const row = memory.get(weekStart);
+    return row ? activeSchedule(row) : null;
   }
 
   const db = getDb();
@@ -89,16 +100,7 @@ export async function getSchedule(
     .where(eq(schedules.weekStart, weekStart))
     .limit(1);
 
-  if (rows.length === 0) return null;
-  return {
-    weekStart: rows[0].weekStart,
-    assignments: rows[0].assignments,
-    daysPerPerson: normalizeDaysPerPerson(
-      rows[0].daysPerPerson,
-      rows[0].assignments,
-    ),
-    updatedAt: rows[0].updatedAt,
-  };
+  return rows[0] ? activeSchedule(rows[0]) : null;
 }
 
 export async function createSchedule(
@@ -222,6 +224,8 @@ export async function listPendingSwapsForPerson(input: {
         (row) =>
           row.weekStart === input.weekStart &&
           row.status === "pending" &&
+          isPerson(row.fromPerson) &&
+          isPerson(row.toPerson) &&
           (row.fromPerson === input.person || row.toPerson === input.person),
       )
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
@@ -240,6 +244,8 @@ export async function listPendingSwapsForPerson(input: {
       and(
         eq(swapRequests.weekStart, input.weekStart),
         eq(swapRequests.status, "pending"),
+        inArray(swapRequests.fromPerson, PEOPLE),
+        inArray(swapRequests.toPerson, PEOPLE),
         or(
           eq(swapRequests.fromPerson, input.person),
           eq(swapRequests.toPerson, input.person),

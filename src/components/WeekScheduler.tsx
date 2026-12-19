@@ -197,6 +197,7 @@ function WeekContent({
             session={session}
             weekKey={weekKey}
             workDates={dates}
+            availableDays={availableDays}
             assignments={assignments}
             daysPerPerson={info.daysPerPerson}
             busy={creating}
@@ -219,7 +220,7 @@ function WeekContent({
       <section id="swap-requests" className="swaps-section" aria-labelledby="swaps-title">
         {session ? (
           <SchedulerSwaps key={session.person} session={session} assignments={assignments} myDays={myDays}
-            weekKey={weekKey} weekStart={weekStart} runAction={runAction}
+            weekKey={weekKey} weekStart={weekStart} availableDays={availableDays} runAction={runAction}
             onScheduleChange={updateSchedule} onScheduleConflict={() => {
               setPreviousAssignments(null);
               schedule.reload();
