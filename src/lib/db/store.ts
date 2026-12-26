@@ -1,12 +1,16 @@
+import { NeonDbError } from "@neondatabase/serverless";
 import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { DrizzleQueryError } from "drizzle-orm/errors";
+import type { GovernmentAnnouncement, WeekAnnouncements } from "../government-announcements";
 import { emptyAssignments, isPerson, PEOPLE, WORK_DAYS, type Assignments, type DaysPerPerson, type WorkDay } from "../people";
-import { inferDaysPerPerson } from "../week";
+import { getWeekDates, inferDaysPerPerson, parseDateKey, toDateKey } from "../week";
 import { getDb } from "./index";
 import {
   dayChangeNotices,
   personPins,
   schedules,
   swapRequests,
+  governmentAnnouncements,
   type DayChangeNotice,
   type SwapRequest,
   type SwapStatus,
@@ -43,6 +47,7 @@ export type DayChangeNoticeRow = {
 };
 
 const memory = new Map<string, ScheduleRow>();
+const memoryAnnouncements = new Map<string, GovernmentAnnouncement>();
 const memorySwaps = new Map<number, SwapRequestRow>();
 const memoryPins = new Map<string, string>();
 const memoryNotices = new Map<number, DayChangeNoticeRow>();
@@ -101,6 +106,54 @@ export async function getSchedule(
     .limit(1);
 
   return rows[0] ? activeSchedule(rows[0]) : null;
+}
+
+export async function getWeekAnnouncements(weekStart: string): Promise<WeekAnnouncements> {
+  const dates = getWeekDates(parseDateKey(weekStart));
+  const dateKeys = WORK_DAYS.map((day) => toDateKey(dates[day]));
+  let statuses = memoryAnnouncements;
+  if (!isInMemoryMode()) {
+    try {
+      const rows = await getDb()
+        .select()
+        .from(governmentAnnouncements)
+        .where(inArray(governmentAnnouncements.date, dateKeys));
+      statuses = new Map(rows.map((row) => [row.date, row.status]));
+    } catch (error) {
+      // The weekly schedule can still be read before the announcements migration runs.
+      if (error instanceof DrizzleQueryError && error.cause instanceof NeonDbError && error.cause.code === "42P01") {
+        return {};
+      }
+      throw error;
+    }
+  }
+
+  const announcements: WeekAnnouncements = {};
+  WORK_DAYS.forEach((day, index) => {
+    const status = statuses.get(dateKeys[index]);
+    if (status) announcements[day] = status;
+  });
+  return announcements;
+}
+
+export async function setGovernmentAnnouncement(
+  date: string,
+  status: GovernmentAnnouncement | null,
+): Promise<void> {
+  if (isInMemoryMode()) {
+    if (status) memoryAnnouncements.set(date, status);
+    else memoryAnnouncements.delete(date);
+    return;
+  }
+
+  if (status) {
+    await getDb()
+      .insert(governmentAnnouncements)
+      .values({ date, status })
+      .onConflictDoUpdate({ target: governmentAnnouncements.date, set: { status } });
+  } else {
+    await getDb().delete(governmentAnnouncements).where(eq(governmentAnnouncements.date, date));
+  }
 }
 
 export async function createSchedule(

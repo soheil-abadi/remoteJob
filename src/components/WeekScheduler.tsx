@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { isScheduleAdmin } from "@/lib/schedule-admin";
+import type { WeekAnnouncements } from "@/lib/government-announcements";
 import { DAYS_PER_PERSON_OPTIONS, isDaysPerPerson, type Assignments, type DaysPerPerson } from "@/lib/people";
 import {
   addWeeks, formatJalaliShort, formatWeekTitle, getAvailableWorkDays, getTehranTodayKey, getWeekDates,
@@ -9,6 +10,7 @@ import {
 } from "@/lib/week";
 import { SchedulerAccount } from "./SchedulerAccount";
 import { SchedulerAdminReassign } from "./SchedulerAdminReassign";
+import { SchedulerGovernmentAnnouncement } from "./SchedulerGovernmentAnnouncement";
 import { CalendarDays, CalendarSkeleton, PersonAvatar, SchedulerBrand, SchedulerIcon, WeekendHolidays } from "./SchedulerCalendar";
 import { SchedulerNotices } from "./SchedulerNotices";
 import { SchedulerSwaps, SwapHeader } from "./SchedulerSwaps";
@@ -20,6 +22,8 @@ import {
 
 const PIN_KEY = "remote-person-pin";
 const DAYS_KEY = "remote-days-per-person";
+
+type WeekSchedule = Schedule & { announcements: WeekAnnouncements };
 
 type OpenAccount = (event: MouseEvent<HTMLButtonElement>) => void;
 
@@ -39,7 +43,7 @@ function WeekContent({
   swapsOpen: boolean;
   setSwapsOpen: (open: boolean) => void;
 }) {
-  const schedule = useSchedulerResource<Schedule>(
+  const schedule = useSchedulerResource<WeekSchedule>(
     `/api/schedule?weekStart=${encodeURIComponent(weekKey)}`,
     "بارگذاری برنامه انجام نشد.",
   );
@@ -50,6 +54,7 @@ function WeekContent({
   const personalDays = useRef<HTMLElement>(null);
   const info = schedule.result.status === "ready" ? schedule.result.data : null;
   const assignments = info?.assignments ?? null;
+  const announcements = info?.announcements ?? {};
   const isAdmin = Boolean(session && isScheduleAdmin(session.person));
   const myDays = session && assignments ? personMapFromAssignments(assignments)[session.person] ?? [] : [];
   const weekStart = parseDateKey(weekKey);
@@ -89,7 +94,7 @@ function WeekContent({
 
   function updateSchedule(next: Schedule) {
     setPreviousAssignments(assignments);
-    schedule.replace(next);
+    schedule.replace({ ...next, announcements });
   }
 
   async function generate() {
@@ -101,7 +106,7 @@ function WeekContent({
       const data = await runAction(() => postJson<Schedule>(
         "/api/schedule/random", { weekStart: weekKey, daysPerPerson: selectedDays, pin: session.pin }, fallback,
       ));
-      schedule.replace(data);
+      schedule.replace({ ...data, announcements });
       setCreationFeedback({ kind: "success", message: "برنامهٔ این هفته ساخته و ذخیره شد." });
       calendarPanel.current?.focus();
     } catch (error) {
@@ -144,6 +149,7 @@ function WeekContent({
         {info && (
           <>
             <CalendarDays dates={dates} holidays={holidays} today={today} assignments={assignments}
+              announcements={announcements}
               previousAssignments={previousAssignments}
               person={session && !restoring ? session.person : undefined} />
             {!assignments && (
@@ -190,6 +196,18 @@ function WeekContent({
         </p>
         <WeekendHolidays dates={dates} holidays={holidays} />
       </section>
+
+      {session && isAdmin && info && (
+        <SchedulerGovernmentAnnouncement
+          key={session.person}
+          session={session}
+          weekKey={weekKey}
+          dates={dates}
+          announcements={announcements}
+          runAction={runAction}
+          onChange={(updated) => schedule.replace({ ...info, announcements: updated })}
+        />
+      )}
 
       {session && assignments && info?.daysPerPerson && isAdmin && (
         <section className="admin-reassign-section" aria-label="تغییر روز همکاران">

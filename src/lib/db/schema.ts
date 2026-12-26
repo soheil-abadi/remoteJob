@@ -8,6 +8,7 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 import type { Assignments, DaysPerPerson, WorkDay } from "../people";
+import type { GovernmentAnnouncement } from "../government-announcements";
 
 export const schedules = pgTable("schedules", {
   weekStart: date("week_start").primaryKey(),
@@ -22,6 +23,11 @@ export const schedules = pgTable("schedules", {
 });
 
 export type Schedule = typeof schedules.$inferSelect;
+
+export const governmentAnnouncements = pgTable("government_announcements", {
+  date: date("date").primaryKey(),
+  status: text("status").$type<GovernmentAnnouncement>().notNull(),
+});
 
 export type SwapStatus = "pending" | "approved" | "rejected" | "cancelled";
 

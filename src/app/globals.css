@@ -404,6 +404,11 @@ body {
   color: var(--danger);
 }
 
+.announcement-tag {
+  background: var(--pending-soft);
+  color: var(--pending);
+}
+
 .calendar-day[data-holiday="true"] h3 {
   color: var(--danger);
 }
@@ -417,6 +422,10 @@ body {
   font-size: .875rem;
   line-height: 1.65;
   overflow-wrap: anywhere;
+}
+
+.calendar-announcement {
+  padding: 10px 12px;
 }
 
 .pending-tag {
@@ -630,6 +639,7 @@ body {
 }
 
 .admin-reassign h3,
+.admin-reassign h2,
 .notices-heading h2 {
   font-size: .9375rem;
   font-weight: 800;

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSchedule } from "@/lib/db/store";
+import { getSchedule, getWeekAnnouncements } from "@/lib/db/store";
 import { isValidWeekStart } from "@/lib/week";
 
 export async function GET(request: NextRequest) {
@@ -15,12 +15,16 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const row = await getSchedule(weekStart);
+    const [row, announcements] = await Promise.all([
+      getSchedule(weekStart),
+      getWeekAnnouncements(weekStart),
+    ]);
     if (!row) {
       return NextResponse.json({
         weekStart,
         assignments: null,
         daysPerPerson: null,
+        announcements,
       });
     }
 
@@ -29,6 +33,7 @@ export async function GET(request: NextRequest) {
       assignments: row.assignments,
       daysPerPerson: row.daysPerPerson,
       updatedAt: row.updatedAt,
+      announcements,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "خطای سرور";

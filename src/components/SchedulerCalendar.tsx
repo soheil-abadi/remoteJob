@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { GOVERNMENT_ANNOUNCEMENT_LABELS, type WeekAnnouncements } from "@/lib/government-announcements";
 import { PEOPLE, WEEKEND_DAYS, WORK_DAYS, type Assignments, type Person } from "@/lib/people";
 import { formatJalaliShort, toDateKey, type WeekDates, type WeekHolidays } from "@/lib/week";
 
@@ -69,12 +70,13 @@ export function CalendarSkeleton() {
 }
 
 export function CalendarDays({
-  dates, holidays, today, assignments, previousAssignments, person,
+  dates, holidays, today, assignments, announcements, previousAssignments, person,
 }: {
   dates: WeekDates;
   holidays: WeekHolidays;
   today: string;
   assignments: Assignments | null;
+  announcements: WeekAnnouncements;
   previousAssignments?: Assignments | null;
   person?: Person;
 }) {
@@ -86,6 +88,7 @@ export function CalendarDays({
         const dateKey = toDateKey(date);
         const isToday = dateKey === today;
         const holiday = holidays[day];
+        const announcement = announcements[day];
         return (
           <li className="calendar-day" key={day} data-today={isToday} data-holiday={Boolean(holiday)}>
             <div className="day-heading">
@@ -98,6 +101,11 @@ export function CalendarDays({
                 <p className="calendar-holiday">
                   <span className="day-tag holiday-tag">تعطیل رسمی</span>
                   <span>{holiday}</span>
+                </p>
+              )}
+              {announcement && (
+                <p className="calendar-announcement">
+                  <span className="day-tag announcement-tag">{GOVERNMENT_ANNOUNCEMENT_LABELS[announcement]}</span>
                 </p>
               )}
               {names.length > 0 ? (
