@@ -3,7 +3,8 @@ import { GOVERNMENT_ANNOUNCEMENT_LABELS, type WeekAnnouncements } from "@/lib/go
 import { PEOPLE, WEEKEND_DAYS, WORK_DAYS, type Assignments, type Person } from "@/lib/people";
 import { formatJalaliShort, toDateKey, type WeekDates, type WeekHolidays } from "@/lib/week";
 
-type IconName = "calendar" | "request" | "down" | "plus" | "user" | "swap" | "right" | "left" | "close" | "eye" | "eye-off";
+type IconName = "calendar" | "request" | "down" | "plus" | "user" | "swap" | "right" | "left"
+  | "close" | "eye" | "eye-off" | "bell" | "megaphone" | "inbox";
 
 const icons: Record<IconName, ReactNode> = {
   calendar: <>
@@ -18,6 +19,9 @@ const icons: Record<IconName, ReactNode> = {
     <path d="M5 20a7 7 0 0 1 14 0" />
   </>,
   swap: <path d="M4 8h16m-4-4 4 4-4 4m4 4H4m4-4-4 4 4 4" />,
+  bell: <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0" />,
+  megaphone: <path d="M3 9v5h5l11 4V5L8 9H3Zm5 5 2 6" />,
+  inbox: <path d="M4 4h16l2 9v6H2v-6l2-9Zm-2 9h6l2 3h4l2-3h6" />,
   right: <path d="m9 18 6-6-6-6" />,
   left: <path d="m15 18-6-6 6-6" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,

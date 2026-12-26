@@ -34,6 +34,7 @@ export function SwapHeader({
       <h2 id="swaps-title">
         <button type="button" className="swap-disclosure" onClick={onToggle}
           aria-expanded={expanded} aria-controls="swap-content">
+          <SchedulerIcon name="swap" />
           درخواست‌های جابه‌جایی
           {count > 0 && <span className="count-badge" aria-label={`${toPersianDigits(count)} درخواست دریافتی`}>
             {toPersianDigits(count)}
@@ -105,8 +106,8 @@ function SwapComposer({
   }
 
   return (
-    <form className="swap-card swap-composer" onSubmit={(event) => void submit(event)} onChange={clearFeedback}>
-      <h3 tabIndex={-1}>درخواست جدید</h3>
+    <form className="swap-card swap-composer" aria-label="درخواست جدید"
+      onSubmit={(event) => void submit(event)} onChange={clearFeedback}>
       {myDays.length ? <>
         <fieldset className="swap-fields" disabled={busy}>
           <div className="form-field">
@@ -155,7 +156,7 @@ function SwapComposer({
             ارسال درخواست
           </button>
         </div>
-      </> : <p className="muted">در این هفته روز دورکاری قابل جابه‌جایی ندارید.</p>}
+      </> : <p className="muted" tabIndex={-1}>در این هفته روز دورکاری قابل جابه‌جایی ندارید.</p>}
     </form>
   );
 }
@@ -199,7 +200,12 @@ export function SchedulerSwaps({
 
   function newRequest() {
     onExpand();
-    requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>(".swap-composer h3")?.focus());
+    requestAnimationFrame(() => {
+      const composer = panel.current?.querySelector(".swap-composer");
+      const field = composer?.querySelector<HTMLElement>("#swap-colleague:not(:disabled)")
+        ?? composer?.querySelector<HTMLElement>("select:not(:disabled), [tabindex='-1']");
+      field?.focus();
+    });
   }
 
   async function send(proposal: { fromDay: WorkDay; toPerson: Person; toDay: WorkDay }) {
@@ -249,6 +255,7 @@ export function SchedulerSwaps({
         <div className="swap-columns">
           <div className="swap-card swap-inbox">
             <div className="inbox-heading">
+              <span className="scheduler-panel-icon"><SchedulerIcon name="inbox" /></span>
               <h3 ref={requestsHeading} tabIndex={-1}>درخواست‌های دریافتی</h3>
               {lists && lists.incoming.length > 0 && <span className="count-badge">{toPersianDigits(lists.incoming.length)}</span>}
             </div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatJalaliShort, toPersianDigits } from "@/lib/week";
 import type { WorkDay } from "@/lib/people";
+import { SchedulerIcon } from "./SchedulerCalendar";
 import {
   errorMessage,
   postJson,
@@ -65,7 +66,10 @@ export function SchedulerNotices({
   return (
     <section className="notices-section" aria-labelledby="notices-title">
       <div className="notices-heading">
-        <h2 id="notices-title">اعلان‌های تغییر روز</h2>
+        <h2 className="scheduler-panel-heading" id="notices-title">
+          <span className="scheduler-panel-icon"><SchedulerIcon name="bell" /></span>
+          اعلان‌های تغییر روز
+        </h2>
         {unread.length > 0 && (
           <span className="count-badge" aria-label={`${toPersianDigits(unread.length)} اعلان خوانده‌نشده`}>
             {toPersianDigits(unread.length)}
@@ -103,8 +107,11 @@ export function SchedulerNotices({
             <li className="notice-row" key={notice.id} data-unread={!notice.readAt || undefined}>
               <p>
                 روزهای شما توسط <strong>{notice.changedBy}</strong> تغییر کرد:
-                از <strong>{formatDays(notice.oldDays, workDates)}</strong>
-                {" "}به <strong>{formatDays(notice.newDays, workDates)}</strong>.
+                {" "}<span className="notice-days">
+                  <span><span className="sr-only">از </span>{formatDays(notice.oldDays, workDates)}</span>
+                  <SchedulerIcon name="left" />
+                  <strong><span className="sr-only">به </span>{formatDays(notice.newDays, workDates)}</strong>
+                </span>
               </p>
               {!notice.readAt && (
                 <button

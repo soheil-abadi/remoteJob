@@ -7,6 +7,7 @@ import {
 } from "@/lib/government-announcements";
 import { WORK_DAYS, type WorkDay } from "@/lib/people";
 import { formatJalaliShort, type WeekDates } from "@/lib/week";
+import { SchedulerIcon } from "./SchedulerCalendar";
 import { errorMessage, postJson, type Feedback, type RunWeekAction, type Session } from "./scheduler-client";
 
 export function SchedulerGovernmentAnnouncement({
@@ -50,50 +51,52 @@ export function SchedulerGovernmentAnnouncement({
   }
 
   return (
-    <section className="admin-reassign-section" aria-labelledby="government-announcement-title">
-      <form className="admin-reassign" onSubmit={(event) => void submit(event)} aria-busy={saving}>
-        <h2 id="government-announcement-title">اطلاعیهٔ دولت</h2>
-        <fieldset className="swap-fields" disabled={saving}>
-          <div className="form-field">
-            <label htmlFor="announcement-day">روز هفته</label>
-            <select className="control" id="announcement-day" value={day}
-              onChange={(event) => {
-                setDay(WORK_DAYS.find((value) => value === event.target.value) ?? "");
-                setDraft(null);
-                setFeedback(null);
-              }}>
-              <option value="">انتخاب روز</option>
-              {WORK_DAYS.map((value) => (
-                <option value={value} key={value}>{value}، {formatJalaliShort(dates[value])}</option>
-              ))}
-            </select>
-          </div>
-          <div className="form-field">
-            <label htmlFor="announcement-status">وضعیت اعلام‌شده</label>
-            <select className="control" id="announcement-status" value={selection} disabled={!day}
-              onChange={(event) => {
-                const value = event.target.value;
-                setDraft(isGovernmentAnnouncement(value) ? value : "none");
-                setFeedback(null);
-              }}>
-              <option value="none">بدون اطلاعیه</option>
-              {Object.entries(GOVERNMENT_ANNOUNCEMENT_LABELS).map(([value, label]) => (
-                <option value={value} key={value}>{label}</option>
-              ))}
-            </select>
-          </div>
-        </fieldset>
-        {feedback && (
-          <p className={`feedback feedback-${feedback.kind}`} role={feedback.kind === "error" ? "alert" : "status"}>
-            {feedback.message}
-          </p>
-        )}
-        <div className="form-actions">
-          <button type="submit" className="button button-secondary" disabled={!canSave}>
-            {saving ? "در حال ذخیره…" : "ذخیرهٔ اطلاعیه"}
-          </button>
+    <form className="admin-reassign" aria-labelledby="government-announcement-title"
+      onSubmit={(event) => void submit(event)} aria-busy={saving}>
+      <h2 className="scheduler-panel-heading" id="government-announcement-title">
+        <SchedulerIcon name="megaphone" />
+        اطلاعیهٔ دولت
+      </h2>
+      <fieldset className="swap-fields" disabled={saving}>
+        <div className="form-field">
+          <label htmlFor="announcement-day">روز هفته</label>
+          <select className="control" id="announcement-day" value={day}
+            onChange={(event) => {
+              setDay(WORK_DAYS.find((value) => value === event.target.value) ?? "");
+              setDraft(null);
+              setFeedback(null);
+            }}>
+            <option value="">انتخاب روز</option>
+            {WORK_DAYS.map((value) => (
+              <option value={value} key={value}>{value}، {formatJalaliShort(dates[value])}</option>
+            ))}
+          </select>
         </div>
-      </form>
-    </section>
+        <div className="form-field">
+          <label htmlFor="announcement-status">وضعیت اعلام‌شده</label>
+          <select className="control" id="announcement-status" value={selection} disabled={!day}
+            onChange={(event) => {
+              const value = event.target.value;
+              setDraft(isGovernmentAnnouncement(value) ? value : "none");
+              setFeedback(null);
+            }}>
+            <option value="none">بدون اطلاعیه</option>
+            {Object.entries(GOVERNMENT_ANNOUNCEMENT_LABELS).map(([value, label]) => (
+              <option value={value} key={value}>{label}</option>
+            ))}
+          </select>
+        </div>
+      </fieldset>
+      {feedback && (
+        <p className={`feedback feedback-${feedback.kind}`} role={feedback.kind === "error" ? "alert" : "status"}>
+          {feedback.message}
+        </p>
+      )}
+      <div className="form-actions admin-save-actions">
+        <button type="submit" className="button button-secondary" disabled={!canSave}>
+          {saving ? "در حال ذخیره…" : "ذخیرهٔ اطلاعیه"}
+        </button>
+      </div>
+    </form>
   );
 }

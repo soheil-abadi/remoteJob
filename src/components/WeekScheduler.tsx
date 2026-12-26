@@ -198,31 +198,30 @@ function WeekContent({
       </section>
 
       {session && isAdmin && info && (
-        <SchedulerGovernmentAnnouncement
-          key={session.person}
-          session={session}
-          weekKey={weekKey}
-          dates={dates}
-          announcements={announcements}
-          runAction={runAction}
-          onChange={(updated) => schedule.replace({ ...info, announcements: updated })}
-        />
-      )}
-
-      {session && assignments && info?.daysPerPerson && isAdmin && (
-        <section className="admin-reassign-section" aria-label="تغییر روز همکاران">
-          <SchedulerAdminReassign
+        <div className="week-administration" data-published={Boolean(assignments && info.daysPerPerson)}>
+          {assignments && info.daysPerPerson && (
+            <SchedulerAdminReassign
+              session={session}
+              weekKey={weekKey}
+              workDates={dates}
+              availableDays={availableDays}
+              assignments={assignments}
+              daysPerPerson={info.daysPerPerson}
+              busy={creating}
+              runAction={runAction}
+              onScheduleChange={updateSchedule}
+            />
+          )}
+          <SchedulerGovernmentAnnouncement
+            key={session.person}
             session={session}
             weekKey={weekKey}
-            workDates={dates}
-            availableDays={availableDays}
-            assignments={assignments}
-            daysPerPerson={info.daysPerPerson}
-            busy={creating}
+            dates={dates}
+            announcements={announcements}
             runAction={runAction}
-            onScheduleChange={updateSchedule}
+            onChange={(updated) => schedule.replace({ ...info, announcements: updated })}
           />
-        </section>
+        </div>
       )}
 
       {session && (

@@ -10,6 +10,7 @@ import {
   type WorkDay,
 } from "@/lib/people";
 import { formatJalaliShort, personMapFromAssignments, toPersianDigits } from "@/lib/week";
+import { SchedulerIcon } from "./SchedulerCalendar";
 import {
   errorMessage,
   postJson,
@@ -100,14 +101,12 @@ export function SchedulerAdminReassign({
     }
   }
 
-  const dayLabel = (day: WorkDay) => `${day}، ${formatJalaliShort(workDates[day])}`;
-
   return (
-    <form className="swap-card admin-reassign" onSubmit={(event) => void submit(event)}>
-      <h3>تغییر روز همکاران</h3>
-      <p className="muted">
-        دقیقاً {toPersianDigits(daysPerPerson)} روز برای هر نفر انتخاب کنید. بعد از ذخیره، اعلان داخل برنامه برای افراد تغییرکرده ثبت می‌شود.
-      </p>
+    <form className="admin-reassign" aria-labelledby="admin-reassign-title" onSubmit={(event) => void submit(event)}>
+      <h2 className="scheduler-panel-heading" id="admin-reassign-title">
+        <SchedulerIcon name="calendar" />
+        تغییر روز همکاران
+      </h2>
       {availableDays === null && <p className="muted">تعطیلات رسمی این هفته هنوز در تقویم برنامه ثبت نشده است.</p>}
       <fieldset className="swap-fields" disabled={saving || busy}>
         <div className="form-field">
@@ -123,27 +122,32 @@ export function SchedulerAdminReassign({
             ))}
           </select>
         </div>
-        <fieldset className="day-options admin-day-options">
-          <legend>روزهای دورکاری</legend>
-          {WORK_DAYS.map((day) => (
-            <label className="day-option" key={day}>
-              <input
-                type="checkbox"
-                checked={selected.includes(day)}
-                disabled={!availableDays?.includes(day)}
-                onChange={() => toggleDay(day)}
-              />
-              <span>{dayLabel(day)}</span>
-            </label>
-          ))}
+        <fieldset className="admin-day-options">
+          <legend>روزهای دورکاری <span>({toPersianDigits(daysPerPerson)} روز)</span></legend>
+          <div className="admin-day-grid">
+            {WORK_DAYS.map((day) => (
+              <label className="day-option" key={day}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(day)}
+                  disabled={!availableDays?.includes(day)}
+                  onChange={() => toggleDay(day)}
+                />
+                <span>{day}</span>
+                <strong>{formatJalaliShort(workDates[day])}</strong>
+                <span className="admin-day-check" aria-hidden="true">✓</span>
+              </label>
+            ))}
+          </div>
         </fieldset>
       </fieldset>
+      <p className="muted">پس از ذخیره، به افراد مرتبط اطلاع داده می‌شود.</p>
       {feedback && (
         <p className={`feedback feedback-${feedback.kind}`} role={feedback.kind === "error" ? "alert" : "status"}>
           {feedback.message}
         </p>
       )}
-      <div className="form-actions">
+      <div className="form-actions admin-save-actions">
         <button className="button button-primary" type="submit" disabled={saving || busy || !ready}>
           {saving ? "در حال ذخیره…" : "ذخیرهٔ روزها"}
         </button>
